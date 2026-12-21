@@ -1,0 +1,42 @@
+import { clickRoomTarget, createRoomState, pressDial, tiltRoom } from './room-state.js';
+
+function turnTo(state, orientation) {
+  let guard = 0;
+  while (state.orientation !== orientation && guard < 4) {
+    tiltRoom(state, 1); state.anim = null; guard += 1;
+  }
+}
+function rock(state) {
+  // Keep the authored key landing stable after the climb while preserving transition rules.
+  for (let index = 0; index < 2; index += 1) {
+    tiltRoom(state, 1); state.anim = null;
+    tiltRoom(state, -1); state.anim = null;
+  }
+}
+function collectToolAndKey(state) {
+  turnTo(state, 1); clickRoomTarget(state, 'vent'); clickRoomTarget(state, 'lamp');
+  turnTo(state, 2); clickRoomTarget(state, 'cushion'); rock(state);
+}
+export function stageShot(name, state) {
+  Object.assign(state, createRoomState());
+  state.elapsed = 67; state.progressAt = 67;
+  const shot = ({ clue: 'clue', dial: 'dial', open: 'open', 'painting-clue': 'clue', 'symbol-dial': 'dial', 'door-open': 'open' })[name] ?? name;
+  if (shot === 'cover') {
+    collectToolAndKey(state); turnTo(state, 2);
+    state.message = 'The room hangs upside down. Find the upright painting, then read the lock.';
+  } else if (shot === 'clue') {
+    // The screenshot catches the exposed tool before the player takes it.
+    turnTo(state, 1);
+    state.message = 'The bookcase slid aside. A screwdriver waits inside the vent.';
+  } else if (shot === 'dial') {
+    collectToolAndKey(state); turnTo(state, 2); pressDial(state, '○'); pressDial(state, '△');
+    state.message = 'Two tumblers set. Read the pictures clockwise; the key bow is last.';
+  } else if (shot === 'open') {
+    collectToolAndKey(state); turnTo(state, 0);
+    for (const symbol of ['○', '△', '☾', '✳']) pressDial(state, symbol);
+    clickRoomTarget(state, 'door');
+    state.message = 'The lock turns. Beyond the door: morning.';
+  }
+  state.anim = null;
+  return state;
+}
