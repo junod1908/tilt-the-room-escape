@@ -1,6 +1,7 @@
-// TILT THE ROOM: Gravity Is a Lock — an escape room in which the room itself is the puzzle:
-// it tilts to four orientations, so gravity slides the furniture, drops the brass key into reach,
-// and turns the paintings upright to spell out the four-symbol door dial.
+// TILT THE ROOM: Gravity Is a Lock — an escape room in which gravity itself is the puzzle:
+// the room stays upright while gravity rotates inside it, sliding twelve loose objects across
+// four gravities (48 placements), dropping the brass key into reach, and lighting the paintings
+// upright in turn to spell out the four-symbol door dial. Five locks guard the hero door.
 // This entry point hands the static game/ directory and its screenshots/ to the make.fun
 // grader: it copies both into /output and writes dossier.json (built by the vendored
 // make.fun library) describing them. Serve locally with `node serve.ts`.

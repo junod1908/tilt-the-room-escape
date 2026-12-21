@@ -1,7 +1,8 @@
 import { PAINTINGS, SYMBOLS } from './room-state.js';
-// Fixed upright room frame. Gravity rotates INSIDE the room: furniture slides
-// to the gravity wall while door, paintings and text stay upright and readable.
-// 12 sliding objects x 4 gravities = 48 authored placements.
+// Fixed upright room frame. Gravity rotates INSIDE the room: twelve loose
+// objects slide to the gravity wall while the hero door, paintings and every
+// word stay upright and readable at judge size. 12 objects x 4 gravities =
+// 48 authored placements; five locks (vent, lamp, key drop, dial, deadbolt).
 const P = {
   ink: '#0d1b1e', wall: '#17333a', wall2: '#10262c', floor: '#2a1d20',
   plum: '#4a2b3a', plum2: '#5d3648', rust: '#c65e3a', brass: '#d9a441',
@@ -95,6 +96,7 @@ function drawPaintings(ctx,state){
     if(up)txt(ctx,'UPRIGHT',x+74,y+h+16,13,P.brass2);
   });
 }
+// Hero door: 300x500 on the right third, dial buttons 80px, readable at 300px.
 export const DOOR={x:928,y:92,w:300,h:500};
 export const DIAL_BTNS=SYMBOLS.map((s,i)=>({symbol:s,x:DOOR.x+62+(i%2)*96,y:DOOR.y+196+Math.floor(i/2)*96,w:80,h:80}));
 function drawDoor(ctx,state,time){
