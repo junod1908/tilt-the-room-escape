@@ -6,13 +6,15 @@
 
 This is an entry for the make.fun [best escape room game bounty](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600).
 
-An escape room game where rotating the room is the key. Tilt the room to four
-orientations and gravity slides the furniture and drops the brass key where
-hands cannot reach.
+An escape room game where gravity is the key. The room stays upright; gravity
+rotates inside it. Twelve loose objects slide to the gravity wall across four
+gravities — 48 authored placements — and the brass key drops where hands
+cannot reach.
 
-- Tilt with A/D or arrow keys (or the side buttons); click objects to use them.
-- Three locks: the vent behind the bookcase, the hanging lamp bracket, and the
-  four-symbol door dial read from the paintings that come upright clockwise.
+- Tilt gravity with A/D or arrow keys (or the tilt buttons); click objects.
+- Five locks: the vent screws behind the bookcase, the hanging lamp bracket,
+  the key drop onto the cushion, the four-symbol door dial read from the
+  paintings that come upright clockwise, and the brass deadbolt.
 - Static files under `game/`, no network, no build step. Serve `game/` with any
   static HTTP server, or run `node serve.ts` and open http://localhost:8080.
 

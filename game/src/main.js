@@ -46,7 +46,7 @@ function frame(now) {
   if (!params.has('shot')) time += dt;
   if (!params.has('shot')) advanceTime(state, dt);
   ctx.clearRect(0, 0, 1280, 720);
-  ctx.fillStyle = '#f2e8d2'; ctx.fillRect(0, 0, 1280, 720);
+  ctx.fillStyle = '#0e2228'; ctx.fillRect(0, 0, 1280, 720);
   sceneTargets.length = 0; sceneTargets.push(...drawRoom(ctx, state, time));
   dialTargets = drawHud(ctx, state, time);
   if (params.has('shot') && !window.__shotReady) window.__shotReady = true;

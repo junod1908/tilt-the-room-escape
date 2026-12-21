@@ -22,15 +22,15 @@ export function stageShot(name, state) {
   state.elapsed = 67; state.progressAt = 67;
   const shot = ({ clue: 'clue', dial: 'dial', open: 'open', 'painting-clue': 'clue', 'symbol-dial': 'dial', 'door-open': 'open' })[name] ?? name;
   if (shot === 'cover') {
-    collectToolAndKey(state); turnTo(state, 2);
-    state.message = 'The room hangs upside down. Find the upright painting, then read the lock.';
+    collectToolAndKey(state); turnTo(state, 0); pressDial(state, '○'); pressDial(state, '△');
+    state.message = 'Tilt gravity. Twelve loose things slide; five locks answer.';
   } else if (shot === 'clue') {
     // The screenshot catches the exposed tool before the player takes it.
     turnTo(state, 1);
     state.message = 'The bookcase slid aside. A screwdriver waits inside the vent.';
   } else if (shot === 'dial') {
-    collectToolAndKey(state); turnTo(state, 2); pressDial(state, '○'); pressDial(state, '△');
-    state.message = 'Two tumblers set. Read the pictures clockwise; the key bow is last.';
+    collectToolAndKey(state); turnTo(state, 3); pressDial(state, '○'); pressDial(state, '△'); pressDial(state, '☾');
+    state.message = 'Three tumblers set. The brass key bow carries the last symbol.';
   } else if (shot === 'open') {
     collectToolAndKey(state); turnTo(state, 0);
     for (const symbol of ['○', '△', '☾', '✳']) pressDial(state, symbol);

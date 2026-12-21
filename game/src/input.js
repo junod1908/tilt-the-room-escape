@@ -6,8 +6,8 @@ export function createInput(canvas, onAction) {
   function inside(p, hit) { return p[0] >= hit.x && p[0] <= hit.x + hit.w && p[1] >= hit.y && p[1] <= hit.y + hit.h; }
   function pointer(event) {
     const p = point(event);
-    if (p[0] < 104 && p[1] > 340 && p[1] < 447) onAction({ type: 'tilt', direction: -1 });
-    else if (p[0] > 1174 && p[1] > 340 && p[1] < 447) onAction({ type: 'tilt', direction: 1 });
+    if (p[0] > 1112 && p[0] < 1190 && p[1] > 648) onAction({ type: 'tilt', direction: -1 });
+    else if (p[0] >= 1190 && p[1] > 648) onAction({ type: 'tilt', direction: 1 });
     else onAction({ type: 'pointer', point: p });
   }
   canvas.addEventListener('click', pointer);

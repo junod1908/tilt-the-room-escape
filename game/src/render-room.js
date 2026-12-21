@@ -1,559 +1,232 @@
 import { PAINTINGS, SYMBOLS } from './room-state.js';
-import { objectPosition } from './gravity-slots.js';
-// The room is authored in a 1000 × 440 orthographic plane. Every architectural
-// mark is drawn in that plane, then the entire plane turns around its centre.
+// Fixed upright room frame. Gravity rotates INSIDE the room: furniture slides
+// to the gravity wall while door, paintings and text stay upright and readable.
+// 12 sliding objects x 4 gravities = 48 authored placements.
 const P = {
-  ink: '#25383b', deep: '#183034', bone: '#f4ead3', wall: '#dfcba8', light: '#ffe7a0',
-  rust: '#c65e3a', gold: '#e0aa43', teal: '#46696a', shade: '#64716d', wood: '#a66d45',
+  ink: '#0d1b1e', wall: '#17333a', wall2: '#10262c', floor: '#2a1d20',
+  plum: '#4a2b3a', plum2: '#5d3648', rust: '#c65e3a', brass: '#d9a441',
+  brass2: '#f0c55d', bone: '#f2e6c8', teal: '#2e5a5e', green: '#4d7a52',
+  wood: '#8a5a38', wood2: '#a9713f', red: '#b54a2a',
 };
-const cx = 640;
-const cy = 375;
-function roomScaleXFor(state) { return state.orientation % 2 ? .94 : 2.1; }
-function roomScaleYFor(state) { return 1.08; }
-function path(ctx, points, fill, stroke = P.ink, width = 4) {
-  ctx.beginPath();
-  ctx.moveTo(points[0][0], points[0][1]);
-  for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (stroke) { ctx.strokeStyle = stroke;
-  ctx.lineWidth = width;
-  ctx.stroke();
+function rr(ctx,x,y,w,h,r,fill,stroke=P.ink,lw=4){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}}
+function circ(ctx,x,y,r,fill,stroke=P.ink,lw=3){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}}
+function line(ctx,x1,y1,x2,y2,c=P.ink,w=3){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();}
+function txt(ctx,v,x,y,size,color=P.bone,align='center',weight=850){ctx.font=`${weight} ${size}px system-ui,sans-serif`;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=color;ctx.fillText(v,x,y);}
+function poly(ctx,pts,fill,stroke=P.ink,lw=3){ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}}
+
+// Slots per orientation: 0 gravity down, 1 left, 2 up (ceiling), 3 right.
+// [x,y] = top-left of each prop.
+export const SLOTS = {
+  bookcase: [[52,340],[36,402],[300,74],[742,340]],
+  table:    [[286,472],[270,402],[520,84],[640,472]],
+  chair:    [[506,452],[252,452],[700,80],[560,452]],
+  cushion:  [[612,512],[356,512],[612,96],[612,512]],
+  plant:    [[824,442],[372,300],[824,84],[824,442]],
+  stool:    [[428,502],[430,502],[428,110],[470,502]],
+  crate:    [[222,478],[452,330],[640,120],[760,478]],
+  trunk:    [[700,522],[60,540],[180,120],[700,522]],
+  globe:    [[762,428],[344,292],[762,150],[762,428]],
+  books:    [[330,532],[310,540],[560,150],[820,532]],
+  rugroll:  [[470,545],[180,560],[350,160],[500,545]],
+  teapot:   [[330,424],[310,358],[560,60],[680,424]],
+};
+function progress(state){if(!state.anim)return 1;const r=Math.min(1,state.anim.time/state.anim.duration);return 1-(1-r)**3;}
+function pos(state,id){
+  const slots=SLOTS[id];const to=slots[state.orientation];
+  if(!state.anim)return to;
+  const prev=(state.orientation+(state.anim.direction>0?3:1))%4;const from=slots[prev];const e=progress(state);
+  return [from[0]+(to[0]-from[0])*e, from[1]+(to[1]-from[1])*e];
+}
+function shadow(ctx,x,y,w){ctx.save();ctx.globalAlpha=.35;ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(x+w/2,y,w/2,10,0,0,Math.PI*2);ctx.fill();ctx.restore();}
+
+function drawWall(ctx,state){
+  const g=ctx.createLinearGradient(0,56,0,632);g.addColorStop(0,'#1b3d44');g.addColorStop(.6,P.wall);g.addColorStop(1,'#0e2228');
+  ctx.fillStyle=g;ctx.fillRect(0,56,1280,576);
+  // wallpaper diamonds, subtle
+  ctx.fillStyle='rgba(242,230,200,.05)';
+  for(let y=86;y<500;y+=44)for(let x=30+(y%88?22:0);x<900;x+=44){ctx.beginPath();ctx.moveTo(x,y-6);ctx.lineTo(x+6,y);ctx.lineTo(x,y+6);ctx.lineTo(x-6,y);ctx.fill();}
+  // wainscot + skirting
+  ctx.fillStyle='#122a30';ctx.fillRect(0,486,920,74);
+  line(ctx,0,486,920,486,'#8a6b3f',5);
+  for(let x=26;x<900;x+=92)rr(ctx,x,498,72,50,4,null,'rgba(242,230,200,.14)',2);
+  // ceiling beam + pipe
+  ctx.fillStyle='#0a181c';ctx.fillRect(0,56,1280,26);
+  line(ctx,0,82,1280,82,'#8a6b3f',4);
+  rr(ctx,884,82,16,478,6,'#31545a',P.ink,3);
+  for(const y of [150,300,450])rr(ctx,878,y,28,14,4,P.brass,P.ink,2);
+  // floorboards
+  ctx.fillStyle=P.floor;ctx.fillRect(0,560,1280,72);
+  for(let i=0;i<4;i++){const y=560+i*18;line(ctx,0,y,1280,y,'#170f12',2);for(let x=(i%2)*90;x<1280;x+=180)line(ctx,x,y,x,y+18,'#170f12',2);}
+  line(ctx,0,560,1280,560,P.brass,4);
+  // rug
+  rr(ctx,330,572,420,48,18,'#6e3542',P.ink,4);rr(ctx,346,580,388,32,12,'#8a4a4a','#d9a441',2);
+  for(let x=370;x<720;x+=36)circ(ctx,x,596,4,P.brass2,null);
+  // gravity arrows on wall (faint, direction of pull)
+  const dirs=[[0,1],[-1,0],[0,-1],[1,0]];const d=dirs[state.orientation];
+  ctx.save();ctx.globalAlpha=.16;ctx.fillStyle=P.brass2;
+  for(const [ax,ay] of [[250,300],[470,300],[690,300]]){
+    ctx.save();ctx.translate(ax,ay);ctx.rotate(Math.atan2(d[1],d[0]));
+    poly(ctx,[[34,0],[6,-20],[6,-8],[-34,-8],[-34,8],[6,8],[6,20]],P.brass2,null);ctx.restore();
   }
+  ctx.restore();
+  // vignette
+  const v=ctx.createRadialGradient(640,340,320,640,340,820);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.5)');
+  ctx.fillStyle=v;ctx.fillRect(0,56,1280,576);
 }
-function rounded(ctx, x, y, w, h, r, fill, stroke = P.ink, width = 4) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (stroke) { ctx.lineWidth = width;
-  ctx.strokeStyle = stroke;
-  ctx.stroke();
-  }
+function drawWindowClock(ctx){
+  rr(ctx,796,96,104,132,10,'#3a2a20',P.ink,5);rr(ctx,806,106,84,112,40,'#132e3d','#c8a86a',3);
+  circ(ctx,852,146,26,'#e8d9a8',null);circ(ctx,840,138,23,'#132e3d',null);
+  circ(ctx,824,196,3,'#fff2ce',null);circ(ctx,874,182,2,'#fff2ce',null);
+  line(ctx,848,108,848,216,'#c8a86a',4);line(ctx,808,162,888,162,'#c8a86a',4);
+  circ(ctx,848,300,42,'#3a2a20',P.ink,5);circ(ctx,848,300,34,P.bone,'#543f31',2);
+  for(let i=0;i<12;i++){const a=i*Math.PI/6;line(ctx,848+Math.cos(a)*26,300+Math.sin(a)*26,848+Math.cos(a)*31,300+Math.sin(a)*31,'#614c39',2);}
+  line(ctx,848,300,848,276,P.ink,4);line(ctx,848,300,868,310,P.red,4);circ(ctx,848,300,4,P.brass,P.ink,1);
 }
-function line(ctx, x1, y1, x2, y2, color = P.ink, width = 3) {
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.stroke();
+function drawPaintings(ctx,state){
+  PAINTINGS.forEach((p,i)=>{
+    const x=64+i*176,y=100,w=148,h=158;const up=state.orientation===p.upright;
+    if(up){ctx.save();ctx.shadowColor='#ffd268';ctx.shadowBlur=26;rr(ctx,x,y,w,h,6,'#6e4a26',P.brass2,5);ctx.restore();}
+    else rr(ctx,x,y,w,h,6,'#6e4a26',P.ink,5);
+    rr(ctx,x+10,y+10,w-20,h-20,3,i===2?'#16303e':'#274b4a','#c8a86a',2);
+    if(i===0){circ(ctx,x+74,y+52,26,P.brass2,null);poly(ctx,[[x+18,y+128],[x+56,y+72],[x+86,y+108],[x+108,y+80],[x+130,y+128]],'#3d6b5e',P.ink,2);}
+    if(i===1){poly(ctx,[[x+24,y+130],[x+74,y+34],[x+124,y+130]],'#5d7a72',P.ink,3);poly(ctx,[[x+74,y+34],[x+90,y+62],[x+74,y+56]],P.bone,null);poly(ctx,[[x+20,y+130],[x+74,y+92],[x+128,y+130]],'#2e5a5e',P.ink,2);}
+    if(i===2){circ(ctx,x+92,y+50,24,P.bone,null);circ(ctx,x+104,y+42,21,'#16303e',null);poly(ctx,[[x+16,y+104],[x+52,y+92],[x+88,y+104],[x+132,y+94],[x+132,y+138],[x+16,y+138]],'#31545a',P.ink,2);}
+    circ(ctx,x+74,y+128,17,up?P.brass2:P.bone,P.ink,3);txt(ctx,p.symbol,x+74,y+129,22,P.ink);
+    if(up)txt(ctx,'UPRIGHT',x+74,y+h+16,13,P.brass2);
+  });
 }
-function circle(ctx, x, y, r, fill, stroke = P.ink, width = 3) {
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (stroke) { ctx.strokeStyle = stroke;
-  ctx.lineWidth = width;
-  ctx.stroke();
-  }
-}
-function roomText(ctx, value, x, y, size, color = P.ink, align = 'center', weight = 800) {
-  ctx.font = `${weight} ${size}px system-ui, sans-serif`;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = color;
-  ctx.fillText(value, x, y);
-}
-function withShadow(ctx, gravity, color = 'rgba(20,38,39,.34)', blur = 8) {
-  ctx.shadowColor = color;
-  ctx.shadowBlur = blur;
-  ctx.shadowOffsetX = gravity[0] * 15;
-  ctx.shadowOffsetY = gravity[1] * 15;
-}
-function clearShadow(ctx) { ctx.shadowColor = 'transparent';
-ctx.shadowBlur = 0;
-ctx.shadowOffsetX = 0;
-ctx.shadowOffsetY = 0;
-}
-function drawWallpaper(ctx) {
-  ctx.fillStyle = '#e9d8b8';
-  ctx.fillRect(0, 0, 1000, 440);
-  for (let x = 0; x < 1000; x += 42) {
-    ctx.fillStyle = x % 84 ? 'rgba(184,110,68,.10)' : 'rgba(250,237,208,.32)';
-    ctx.fillRect(x, 0, 18, 440);
-  }
-  // Printed tiny diamond repeat adds material without competing with the props.
-  ctx.fillStyle = 'rgba(83,103,96,.15)';
-  for (let y = 16; y < 286; y += 32) for (let x = 10 + (y % 64 ? 0 : 16); x < 1000; x += 32) {
-    ctx.beginPath();
-    ctx.moveTo(x, y - 3);
-    ctx.lineTo(x + 3, y);
-    ctx.lineTo(x, y + 3);
-    ctx.lineTo(x - 3, y);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.fillStyle = '#b99670';
-  ctx.fillRect(0, 287, 1000, 12);
-  ctx.fillStyle = '#c8ae88';
-  ctx.fillRect(0, 299, 1000, 125);
-  for (let x = 12; x < 1000; x += 83) {
-    rounded(ctx, x, 310, 70, 96, 4, '#d8c19d', '#aa8d6b', 2);
-    line(ctx, x + 7, 317, x + 7, 398, '#ead9b9', 2);
-  }
-  ctx.fillStyle = '#8a6d50';
-  ctx.fillRect(0, 422, 1000, 18);
-  ctx.fillStyle = '#c8aa7b';
-  ctx.fillRect(0, 422, 1000, 5);
-}
-function drawFloorboards(ctx) {
-  ctx.fillStyle = '#8d6c4b';
-  ctx.fillRect(0, 360, 1000, 80);
-  for (let row = 0; row < 4; row += 1) {
-    const y = 362 + row * 19;
-    line(ctx, 0, y, 1000, y, '#5e503f', 2);
-    const offset = row % 2 ? 55 : 0;
-    for (let x = offset; x < 1000; x += 145) {
-      line(ctx, x, y, x, y + 19, '#66533e', 2);
-      line(ctx, x + 16, y + 9, x + 35, y + 9, 'rgba(245,207,147,.4)', 1);
-    }
-  }
-  rounded(ctx, 18, 328, 964, 19, 5, '#9d7753', P.ink, 3);
-  line(ctx, 25, 333, 975, 333, '#dbb987', 3);
-}
-function drawArchitecture(ctx, state) {
-  drawWallpaper(ctx);
-  drawFloorboards(ctx);
-  drawWindow(ctx);
-  drawClock(ctx);
-  drawDoor(ctx, state);
-  drawResetLever(ctx);
-}
-function drawWindow(ctx) {
-  // An oversized moon sits slightly too close to the glass: quiet unease.
-  rounded(ctx, 58, 44, 138, 150, 15, '#775842', P.ink, 6);
-  rounded(ctx, 68, 54, 118, 130, 54, '#25434a', '#e8d4ae', 4);
-  circle(ctx, 128, 107, 38, '#e4cb8d', '#f3e5bb', 3);
-  circle(ctx, 115, 96, 35, '#25434a', null);
-  circle(ctx, 90, 78, 3, '#fff2ce', null);
-  circle(ctx, 162, 76, 2, '#fff2ce', null);
-  circle(ctx, 161, 133, 3, '#fff2ce', null);
-  circle(ctx, 93, 148, 2, '#fff2ce', null);
-  line(ctx, 127, 56, 127, 183, '#dbbd83', 4);
-  line(ctx, 69, 119, 185, 119, '#dbbd83', 4);
-  rounded(ctx, 49, 188, 156, 12, 4, '#a77850', P.ink, 3);
-}
-function drawClock(ctx) {
-  circle(ctx, 831, 75, 39, '#8b6448', P.ink, 5);
-  circle(ctx, 831, 75, 31, '#f2e5c7', '#543f31', 2);
-  for (let i = 0; i < 12; i += 1) {
-    const a = i * Math.PI / 6;
-    line(ctx, 831 + Math.cos(a) * 24, 75 + Math.sin(a) * 24, 831 + Math.cos(a) * 28, 75 + Math.sin(a) * 28, '#614c39', 2);
-  }
-  line(ctx, 831, 75, 831, 53, P.ink, 3);
-  line(ctx, 831, 75, 848, 83, P.rust, 4);
-  circle(ctx, 831, 75, 4, P.gold, P.ink, 1);
-}
-function drawDoor(ctx, state) {
-  const x = 842;
-  const y = 113;
-  rounded(ctx, x - 10, y - 12, 133, 254, 5, '#72503b', P.ink, 7);
-  if (state.solved) {
-    // The open leaf turns edge-on while warm spill lands across the floor plane.
-    ctx.save();
-    ctx.globalAlpha = .9;
-    path(ctx, [[x - 2, 129], [x + 106, 143], [x + 245, 339], [x + 20, 347]], 'rgba(255,222,145,.53)', null);
-    ctx.restore();
-    path(ctx, [[x + 5, y + 8], [x + 22, y + 15], [x + 23, y + 222], [x + 5, y + 233]], '#b17b4c', P.ink, 4);
-    roomText(ctx, 'MORNING', x + 126, y + 130, 15, '#fff1c0');
+export const DOOR={x:928,y:92,w:300,h:500};
+export const DIAL_BTNS=SYMBOLS.map((s,i)=>({symbol:s,x:DOOR.x+62+(i%2)*96,y:DOOR.y+196+Math.floor(i/2)*96,w:80,h:80}));
+function drawDoor(ctx,state,time){
+  const {x,y,w,h}=DOOR;
+  rr(ctx,x-14,y-14,w+28,h+28,10,'#2c1c22',P.brass,6);
+  if(state.solved){
+    const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#ffe9ae');g.addColorStop(1,'#f7b955');
+    rr(ctx,x,y,w,h,6,g,P.ink,5);
+    poly(ctx,[[x,y+h],[x+w,y+h],[x+w+40,632],[x-160,632]],'rgba(255,222,145,.4)',null);
+    poly(ctx,[[x,y],[x+56,y+22],[x+56,y+h-22],[x,y+h]],P.plum2,P.ink,5);
+    txt(ctx,'MORNING',x+178,y+190,34,'#7a4a1e');txt(ctx,'YOU ESCAPED',x+178,y+238,26,'#7a4a1e');
     return;
   }
-  rounded(ctx, x + 2, y + 2, 109, 230, 4, '#9b6844', '#3b4140', 4);
-  rounded(ctx, x + 13, y + 15, 87, 82, 5, '#b47d50', '#684b36', 3);
-  rounded(ctx, x + 13, y + 112, 87, 102, 5, '#b47d50', '#684b36', 3);
-  line(ctx, x + 20, y + 22, x + 91, y + 22, '#d39b65', 2);
-  circle(ctx, x + 31, y + 127, 24, '#4e4840', '#d6b374', 5);
-  circle(ctx, x + 31, y + 127, 10, '#182527', '#cba562', 3);
-  // Four brass tumbler lamps and symbol buttons sit on the fitted plate.
-  rounded(ctx, x + 47, y + 108, 72, 124, 8, '#d0ad6c', '#493e31', 3);
-  SYMBOLS.forEach((symbol, i) => {
-    const yy = y + 124 + i * 28;
-    const entered = state.dial[i] === symbol;
-    circle(ctx, x + 83, yy, 19, entered ? '#e0aa43' : '#6e755f', '#463f32', 3);
-    circle(ctx, x + 83, yy, 15, entered ? '#f0c55d' : '#817d60', '#d5bd83', 2);
-    roomText(ctx, symbol, x + 83, yy, 22, entered ? '#493d2f' : '#fff0c9');
-    circle(ctx, x + 98, yy - 13, 5, i < state.dial.length ? '#ffd66a' : '#3d4542', '#463f32', 1);
+  const g=ctx.createLinearGradient(x,y,x+w,y);g.addColorStop(0,P.plum2);g.addColorStop(.5,P.plum);g.addColorStop(1,'#38202e');
+  rr(ctx,x,y,w,h,6,g,P.ink,5);
+  rr(ctx,x+22,y+22,w-44,120,6,null,'rgba(242,230,200,.28)',3);
+  rr(ctx,x+22,y+388,w-44,88,6,null,'rgba(242,230,200,.28)',3);
+  txt(ctx,'ESCAPE',x+w/2,y+58,30,P.bone);txt(ctx,'4 GRAVITIES · 5 LOCKS',x+w/2,y+94,16,P.brass2);
+  // lock pips
+  const locks=[state.hasScrewdriver,state.keyDropped,state.hasKey,state.stage==='door-ready',state.solved];
+  locks.forEach((on,i)=>circ(ctx,x+70+i*40,y+128,11,on?P.brass2:'#22383b',P.brass,3));
+  // brass dial plate
+  rr(ctx,x+38,y+156,w-76,204,12,'#8a6b2f',P.ink,5);rr(ctx,x+46,y+164,w-92,188,9,'#a8843c','#5d4718',2);
+  DIAL_BTNS.forEach((b,i)=>{
+    const entered=state.dial[i]===b.symbol;const lit=i<state.dial.length;
+    circ(ctx,b.x+b.w/2,b.y+b.h/2,38,entered?P.brass2:'#2c4442',P.ink,5);
+    circ(ctx,b.x+b.w/2,b.y+b.h/2,30,entered?'#ffe08a':'#3d5a56','#c8a86a',2);
+    txt(ctx,b.symbol,b.x+b.w/2,b.y+b.h/2+1,38,entered?P.ink:P.bone);
+    circ(ctx,b.x+b.w-6,b.y+8,8,lit?'#ffd66a':'#1c3034',P.ink,2);
   });
-  // Key-bow clue is a stamped brass plaque physically fixed to the panel.
-  rounded(ctx, x + 45, y + 164, 13, 35, 3, '#d7b773', '#483c30', 2);
-  roomText(ctx, '✳', x + 51, y + 181, 12, '#493d2f');
-  circle(ctx, x + 110, y + 115, 4, '#f5dfa9', null);
-  circle(ctx, x + 110, y + 225, 4, '#f5dfa9', null);
-  circle(ctx, x + 90, y + 226, 6, P.gold, P.ink, 2);
+  // keyhole plate + handle
+  rr(ctx,x+196,y+384,64,96,10,P.brass,P.ink,4);
+  circ(ctx,x+228,y+418,15,P.ink,null);poly(ctx,[[x+219,y+424],[x+237,y+424],[x+243,y+458],[x+213,y+458]],P.ink,null);
+  txt(ctx,'✳',x+228,y+398,18,P.ink);
+  circ(ctx,x+62,y+432,24,'#2c4442',P.brass,5);circ(ctx,x+62,y+432,10,P.brass2,P.ink,3);
+  line(ctx,x+62,y+432,x+118,y+432,P.brass,10);
+  if(state.stage==='door-ready'){ctx.save();ctx.shadowColor='#ffd268';ctx.shadowBlur=24;rr(ctx,x+196,y+384,64,96,10,null,P.brass2,4);ctx.restore();}
 }
-function drawResetLever(ctx) {
-  rounded(ctx, 774, 341, 77, 48, 6, '#4b5d5b', P.ink, 4);
-  for (let x = 783; x < 841; x += 12) line(ctx, x, 349, x, 380, '#c6c5ad', 3);
-  circle(ctx, 858, 363, 13, P.rust, P.ink, 3);
-  line(ctx, 858, 363, 876, 343, '#e8c68b', 7);
-  circle(ctx, 877, 342, 7, P.gold, P.ink, 2);
-  roomText(ctx, 'DRAIN', 812, 401, 13, P.ink);
-  roomText(ctx, 'RESET', 876, 368, 12, P.ink);
+function drawVent(ctx,state){
+  const x=64,y=322;const revealed=state.orientation===1;
+  rr(ctx,x,y,176,104,8,'#5d6b62',P.ink,5);rr(ctx,x+10,y+10,156,84,5,'#16282c','#a8b09a',2);
+  for(let i=0;i<5;i++)line(ctx,x+20,y+24+i*15,x+156,y+24+i*15,'#c1bda6',5);
+  for(const [sx,sy] of [[14,14],[162,14],[14,90],[162,90]])circ(ctx,x+sx,y+sy,5,P.bone,P.ink,1);
+  txt(ctx,'VENT',x+88,y+122,15,P.bone);
+  if(revealed&&!state.hasScrewdriver)drawScrewdriver(ctx,x+96,y+52,-.5,1.15);
+  return {id:'vent',x,y,w:176,h:104};
 }
-function drawRug(ctx) {
-  rounded(ctx, 360, 310, 335, 91, 20, '#ba6c4a', '#293b3b', 5);
-  rounded(ctx, 374, 320, 307, 70, 14, '#dfb783', '#f0d5a5', 3);
-  rounded(ctx, 386, 330, 283, 50, 10, '#55706c', '#8b583d', 3);
-  for (let x = 398; x < 660; x += 24) {
-    circle(ctx, x, 355, 4, '#e4b35e', null);
-  }
-  for (let y = 322; y < 389; y += 10) { line(ctx, 364, y, 354, y, '#dfb783', 2);
-  line(ctx, 691, y, 701, y, '#dfb783', 2);
-  }
+function drawScrewdriver(ctx,x,y,angle=-.5,s=1){
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(s,s);
+  ctx.shadowColor='#ffd268';ctx.shadowBlur=14;
+  rr(ctx,-9,-42,18,54,6,P.red,P.ink,3);rr(ctx,-5,10,10,36,3,'#c8cabb',P.ink,2);
+  poly(ctx,[[-5,44],[5,44],[0,54]],'#edf0e2',P.ink,2);ctx.restore();
 }
-function drawBookcase(ctx, x, y, revealed, gravity) {
-  ctx.save();
-  withShadow(ctx, gravity);
-  rounded(ctx, x - 56, y - 78, 112, 156, 6, '#815638', P.ink, 5);
-  clearShadow(ctx);
-  rounded(ctx, x - 47, y - 68, 94, 139, 3, '#533f32', '#41362e', 2);
-  const colors = ['#355d61', '#d2603c', '#e0b149', '#7b6350', '#496a52', '#d48c4e', '#654c66'];
-  for (let row = 0; row < 4; row += 1) {
-    const top = y - 65 + row * 34;
-    for (let i = 0; i < 7; i += 1) {
-      const bx = x - 43 + i * 13;
-      const bh = 23 + ((i + row) % 3) * 3;
-      rounded(ctx, bx, top + (27 - bh), 10, bh, 2, colors[(i + row * 2) % colors.length], '#342f29', 1);
-      line(ctx, bx + 3, top + 5, bx + 7, top + 5, '#f1cf8d', 1);
-    }
-    line(ctx, x - 49, top + 29, x + 49, top + 29, '#d4ae76', 4);
-  }
+function drawKey(ctx,x,y,time,s=1){
+  ctx.save();ctx.translate(x,y+Math.sin(time*3)*2);ctx.scale(s,s);
+  ctx.shadowColor='#ffdf75';ctx.shadowBlur=20;
+  circ(ctx,0,0,24,'#d69a32','#63482a',5);circ(ctx,0,0,14,P.brass2,'#9c682a',2);
+  txt(ctx,'✳',0,1,22,'#63482a');
+  rr(ctx,20,-7,78,14,5,'#e5af42','#674a28',3);
+  poly(ctx,[[68,-6],[82,-6],[82,12],[74,12],[74,4],[68,4]],'#d89e35','#674a28',2);
+  poly(ctx,[[86,-6],[98,-6],[98,12],[90,12],[90,4],[86,4]],'#d89e35','#674a28',2);
   ctx.restore();
 }
-function drawVent(ctx, x, y, revealed, hasScrewdriver, gravity) {
-  ctx.save();
-  withShadow(ctx, gravity, 'rgba(20,38,39,.28)', 6);
-  rounded(ctx, x, y, 91, 53, 5, '#828a7d', P.ink, 4);
-  clearShadow(ctx);
-  rounded(ctx, x + 6, y + 6, 79, 41, 3, '#394745', '#b6b29c', 2);
-  for (let i = 0; i < 5; i += 1) line(ctx, x + 12, y + 12 + i * 7, x + 79, y + 12 + i * 7, '#c1bda6', 3);
-  for (const [sx, sy] of [[8, 8], [83, 8], [8, 45], [83, 45]]) {
-    circle(ctx, x + sx, y + sy, 3, '#e3d3ad', '#393f3d', 1);
-    line(ctx, x + sx - 1, y + sy, x + sx + 1, y + sy, '#4d5148', 1);
-  }
-  roomText(ctx, 'VENT', x + 45, y + 67, 13, '#364746');
-  if (revealed && !hasScrewdriver) drawScrewdriver(ctx, x + 50, y + 24, -0.56, .78);
-  ctx.restore();
+function drawBookcase(ctx,x,y){
+  shadow(ctx,x,y+200,150);
+  rr(ctx,x,y,150,200,6,'#5d3d24',P.ink,5);rr(ctx,x+10,y+10,130,180,3,'#33241a','#241812',2);
+  const cols=['#2e5a5e','#c65e3a','#d9a441','#7b6350','#496a52','#d48c4e','#654c66'];
+  for(let row=0;row<5;row++){const top=y+12+row*36;
+    for(let i=0;i<8;i++){const bh=22+((i+row)%3)*3;rr(ctx,x+14+i*16,top+(30-bh),13,bh,2,cols[(i+row*2)%7],'#241812',1);}
+    line(ctx,x+10,top+32,x+140,top+32,'#c8a86a',5);}
 }
-function drawScrewdriver(ctx, x, y, angle = -.55, scale = 1) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.scale(scale, scale);
-  rounded(ctx, -7, -38, 14, 49, 4, '#c95e3b', P.ink, 3);
-  line(ctx, -3, -29, 3, -29, '#edaa77', 2);
-  rounded(ctx, -4, 9, 8, 32, 2, '#bec5b8', P.ink, 2);
-  path(ctx, [[-4, 39], [4, 39], [0, 47]], '#dfe2d4', P.ink, 2);
-  ctx.restore();
+function drawTable(ctx,x,y){shadow(ctx,x,y+96,180);rr(ctx,x,y,180,22,8,P.wood2,P.ink,5);rr(ctx,x+16,y+22,16,72,3,'#5d3d24',P.ink,3);rr(ctx,x+148,y+22,16,72,3,'#5d3d24',P.ink,3);line(ctx,x+20,y+70,x+160,y+70,'#c8a86a',4);}
+function drawChair(ctx,x,y){shadow(ctx,x,y+118,96);rr(ctx,x+10,y,76,72,12,P.red,P.ink,5);rr(ctx,x,y+66,96,28,9,'#d27a50',P.ink,5);rr(ctx,x+10,y+94,13,34,3,'#5d3d24',P.ink,3);rr(ctx,x+73,y+94,13,34,3,'#5d3d24',P.ink,3);}
+function drawCushion(ctx,x,y,state,time){
+  shadow(ctx,x,y+62,140);
+  rr(ctx,x,y,140,58,20,'#d9a441',P.ink,5);rr(ctx,x+12,y+10,116,38,14,P.brass2,'#9d693e',2);
+  for(const k of[-36,0,36])circ(ctx,x+70+k,y+29,3,'#a87043',null);
+  if(state.keyDropped&&!state.hasKey&&!state.keyAtDrain)drawKey(ctx,x+22,y+24,time,.95);
+  return {id:'cushion',x,y,w:140,h:58};
 }
-function drawTable(ctx, x, y, gravity) {
-  ctx.save();
-  withShadow(ctx, gravity);
-  rounded(ctx, x - 68, y - 30, 136, 19, 8, '#bd8051', P.ink, 5);
-  clearShadow(ctx);
-  rounded(ctx, x - 54, y - 12, 12, 59, 3, '#81583d', P.ink, 3);
-  rounded(ctx, x + 42, y - 12, 12, 59, 3, '#81583d', P.ink, 3);
-  line(ctx, x - 49, y + 30, x + 49, y + 30, '#d0a06a', 3);
-  ctx.restore();
+function drawPlant(ctx,x,y){shadow(ctx,x,y+128,84);poly(ctx,[[x+8,y+84],[x+76,y+84],[x+66,y+126],[x+18,y+126]],'#a85438',P.ink,4);line(ctx,x+42,y+86,x+42,y+18,'#3d6b46',6);
+  for(let i=-2;i<=2;i++){ctx.beginPath();ctx.ellipse(x+42+i*17,y+34-Math.abs(i)*8,19,9,i*-.35,0,Math.PI*2);ctx.fillStyle=i%2?'#4d7a52':'#5d8a5e';ctx.fill();ctx.strokeStyle=P.ink;ctx.lineWidth=2;ctx.stroke();}}
+function drawStool(ctx,x,y){shadow(ctx,x,y+78,88);rr(ctx,x,y,88,20,8,P.teal,P.ink,4);rr(ctx,x+10,y+20,12,54,3,'#5d3d24',P.ink,3);rr(ctx,x+66,y+20,12,54,3,'#5d3d24',P.ink,3);}
+function drawCrate(ctx,x,y){shadow(ctx,x,y+84,84);rr(ctx,x,y,84,84,4,P.wood,P.ink,5);line(ctx,x,y,x+84,y+84,'#5d3d24',5);line(ctx,x+84,y,x,y+84,'#5d3d24',5);rr(ctx,x,y,84,84,4,null,P.ink,5);}
+function drawTrunk(ctx,x,y){shadow(ctx,x,y+72,150);rr(ctx,x,y+14,150,58,8,'#4a2b3a',P.ink,5);ctx.beginPath();ctx.arc(x+75,y+16,75,Math.PI,0);ctx.fillStyle='#5d3648';ctx.fill();ctx.strokeStyle=P.ink;ctx.lineWidth=4;ctx.stroke();rr(ctx,x+62,y+8,26,34,4,P.brass,P.ink,3);circ(ctx,x+75,y+26,6,P.ink,null);}
+function drawGlobe(ctx,x,y){shadow(ctx,x,y+104,84);circ(ctx,x+42,y+40,38,'#2e6b7a',P.ink,4);poly(ctx,[[x+16,y+30],[x+40,y+16],[x+52,y+34],[x+34,y+48],[x+18,y+44]],'#5d8a5e',null);poly(ctx,[[x+48,y+52],[x+70,y+44],[x+66,y+68],[x+48,y+66]],'#5d8a5e',null);line(ctx,x+42,y+78,x+42,y+96,P.brass,6);rr(ctx,x+14,y+96,56,10,4,'#5d3d24',P.ink,3);}
+function drawBooks(ctx,x,y){const cols=['#c65e3a','#2e5a5e','#d9a441','#654c66'];cols.forEach((c,i)=>rr(ctx,x+i*4,y+42-i*14,86-i*8,14,3,c,P.ink,3));}
+function drawRugroll(ctx,x,y){rr(ctx,x,y,120,34,17,'#6e3542',P.ink,4);circ(ctx,x+16,y+17,13,'#8a4a4a',P.brass,3);circ(ctx,x+16,y+17,6,'#6e3542',P.brass,2);line(ctx,x+44,y+6,x+44,y+28,P.brass,3);line(ctx,x+84,y+6,x+84,y+28,P.brass,3);}
+function drawTeapot(ctx,x,y){circ(ctx,x+30,y+30,26,'#c8a86a',P.ink,4);poly(ctx,[[x+52,y+22],[x+78,y+10],[x+56,y+36]],'#c8a86a',P.ink,3);ctx.beginPath();ctx.arc(x+8,y+30,14,Math.PI*.6,Math.PI*1.5);ctx.strokeStyle=P.ink;ctx.lineWidth=5;ctx.stroke();circ(ctx,x+30,y+4,7,P.red,P.ink,2);}
+function drawLamp(ctx,state,time){
+  const swing=Math.sin(time*1.4+(state.anim?2:0))*(state.anim?14:5);
+  const x=660+swing,y=210;
+  line(ctx,660,82,x,y-44,'#0d1b1e',6);
+  const g=ctx.createRadialGradient(x,y+10,10,x,y+60,300);g.addColorStop(0,'rgba(255,222,138,.4)');g.addColorStop(1,'rgba(255,222,138,0)');
+  ctx.fillStyle=g;poly(ctx,[[x,y],[x-220,560],[x+220,560]],'rgba(255,222,138,.13)',null);
+  ctx.fillStyle=g;ctx.fillRect(x-300,y-40,600,420);
+  poly(ctx,[[x-62,y-44],[x+62,y-44],[x+44,y+2],[x-44,y+2]],P.brass,P.ink,5);
+  rr(ctx,x-66,y-52,132,12,5,P.brass2,P.ink,3);
+  circ(ctx,x,y+8,13,'#fff1b7',P.brass,2);
+  if(state.stage==='loosen-lamp')txt(ctx,'LOOSE BRACKET',x,y-72,14,P.brass2);
+  return {id:'lamp',x:x-66,y:y-56,w:132,h:76};
 }
-function drawChair(ctx, x, y, gravity) {
-  ctx.save();
-  withShadow(ctx, gravity, 'rgba(20,38,39,.32)', 7);
-  rounded(ctx, x - 33, y - 66, 66, 60, 10, '#bc593d', P.ink, 5);
-  rounded(ctx, x - 43, y - 15, 86, 25, 8, '#d27a50', P.ink, 5);
-  clearShadow(ctx);
-  rounded(ctx, x - 37, y + 7, 10, 41, 3, '#7e5239', P.ink, 3);
-  rounded(ctx, x + 27, y + 7, 10, 41, 3, '#7e5239', P.ink, 3);
-  ctx.restore();
+function drawDrain(ctx,state,time){
+  const x=760,y=566;rr(ctx,x,y,110,44,6,'#31545a',P.ink,4);
+  for(let i=0;i<6;i++)line(ctx,x+14+i*16,y+8,x+14+i*16,y+36,'#a8b09a',4);
+  txt(ctx,'DRAIN',x+55,y+58,12,P.bone);
+  if(state.keyAtDrain)drawKey(ctx,x+8,y+16,time,.8);
+  return {id:'drain',x,y,w:110,h:44};
 }
-function drawCushion(ctx, x, y, keyVisible, time, gravity) {
-  ctx.save();
-  withShadow(ctx, gravity, 'rgba(25,37,34,.3)', 7);
-  rounded(ctx, x - 58, y - 28, 116, 56, 18, '#e3ac55', P.ink, 5);
-  clearShadow(ctx);
-  rounded(ctx, x - 46, y - 19, 92, 38, 14, '#f2c96f', '#9d693e', 2);
-  for (let k = -1; k <= 1; k += 1) circle(ctx, x + k * 28, y, 2, '#a87043', null);
-  if (keyVisible) drawBrassKey(ctx, x - 44, y - 5, time);
-  ctx.restore();
-}
-function drawBrassKey(ctx, x, y, time) {
-  ctx.save();
-  ctx.translate(x + Math.sin(time * 3) * 1.5, y);
-  ctx.shadowColor = '#ffdf75';
-  ctx.shadowBlur = 18;
-  // 100 px long silhouette: bow, star stamp, shaft, and two distinct teeth.
-  circle(ctx, 0, 0, 19, '#d69a32', '#63482a', 4);
-  circle(ctx, 0, 0, 11, '#f0c55d', '#9c682a', 2);
-  ctx.beginPath();
-  for (let i = 0; i < 8; i += 1) {
-    const a = -Math.PI / 2 + i * Math.PI / 4;
-    const r = i % 2 ? 4 : 9;
-    const px = Math.cos(a) * r;
-    const py = Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
-  ctx.fillStyle = '#805421';
-  ctx.fill();
-  rounded(ctx, 16, -5, 66, 10, 4, '#e5af42', '#674a28', 3);
-  path(ctx, [[57, -4], [68, -4], [68, 8], [63, 8], [63, 3], [57, 3]], '#d89e35', '#674a28', 2);
-  path(ctx, [[72, -4], [82, -4], [82, 8], [76, 8], [76, 3], [72, 3]], '#d89e35', '#674a28', 2);
-  ctx.shadowBlur = 0;
-  line(ctx, -13, -13, -18, -18, '#fff4c1', 3);
-  line(ctx, 6, -17, 10, -19, '#fff4c1', 2);
-  ctx.restore();
-}
-function drawPlant(ctx, x, y, gravity) {
-  ctx.save();
-  withShadow(ctx, gravity);
-  path(ctx, [[x - 28, y - 2], [x + 28, y - 2], [x + 22, y + 34], [x - 22, y + 34]], '#bd6544', P.ink, 4);
-  clearShadow(ctx);
-  line(ctx, x, y + 2, x, y - 66, '#486b51', 5);
-  for (let i = -2; i <= 2; i += 1) {
-    const yy = y - 18 - Math.abs(i) * 10;
-    ctx.beginPath();
-    ctx.ellipse(x + i * 14, yy, 15, 7, i * -.35, 0, Math.PI * 2);
-    ctx.fillStyle = i % 2 ? '#547756' : '#66835e';
-    ctx.fill();
-    ctx.strokeStyle = P.ink;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    line(ctx, x + i * 14 - 8, yy, x + i * 14 + 8, yy, '#a7ad79', 1);
-  }
-  ctx.restore();
-}
-function drawLamp(ctx, x, y, lit, gravity) {
-  ctx.save();
-  // Warm pool is clipped to the room and follows the rotated coordinate plane.
-  if (lit) {
-    const glow = ctx.createRadialGradient(x, y + 20, 8, x, y + 30, 196);
-    glow.addColorStop(0, 'rgba(255,222,138,.42)');
-    glow.addColorStop(1, 'rgba(255,222,138,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.moveTo(x, y + 12);
-    ctx.lineTo(x - 176, 344);
-    ctx.lineTo(x + 176, 344);
-    ctx.closePath();
-    ctx.fill();
-  }
-  rounded(ctx, x - 16, 5, 32, 17, 4, '#55625d', P.ink, 3);
-  for (const dx of [-10, 10]) { circle(ctx, x + dx, 13, 2.5, '#d9c48f', '#33413f', 1);
-  }
-  line(ctx, x, 21, x, y - 36, '#394746', 5);
-  line(ctx, x - 2, 24, x + 2, y - 39, '#82908a', 1);
-  ctx.save();
-  withShadow(ctx, gravity, 'rgba(20,38,39,.3)', 6);
-  path(ctx, [[x - 49, y - 40], [x + 49, y - 40], [x + 36, y - 9], [x + 25, y + 1], [x - 25, y + 1], [x - 36, y - 9]], '#d9a642', P.ink, 5);
-  clearShadow(ctx);
-  ctx.restore();
-  rounded(ctx, x - 43, y - 43, 86, 8, 4, '#f1d88e', '#514533', 2);
-  circle(ctx, x, y - 19, 4, '#fff1b7', null);
-  ctx.restore();
-}
-function drawPaintingScene(ctx, type) {
-  if (type === 0) {
-    circle(ctx, 0, -15, 18, '#e5a43d', '#8a5731', 2);
-    path(ctx, [[-35, 27], [-11, -1], [6, 18], [21, -8], [39, 27]], '#668267', '#3d574c', 2);
-    path(ctx, [[-39, 28], [-25, 12], [-7, 25], [9, 8], [39, 28]], '#42686a', '#3d574c', 2);
-  } else if (type === 1) {
-    path(ctx, [[-38, 30], [-5, -28], [34, 30]], '#71827a', '#3b514e', 3);
-    path(ctx, [[-5, -28], [6, -5], [-1, -9]], '#edd8ae', '#3b514e', 1);
-    path(ctx, [[-5, -28], [8, -2], [0, -7]], '#d18b50', '#3b514e', 1);
-    path(ctx, [[-41, 30], [0, 4], [39, 30]], '#46686a', '#3b514e', 2);
-  } else {
-    ctx.fillStyle = '#30474e';
-    ctx.fillRect(-42, -40, 84, 80);
-    circle(ctx, 15, -19, 17, '#eedbaf', null);
-    circle(ctx, 21, -23, 15, '#30474e', null);
-    path(ctx, [[-40, 14], [-21, 7], [-8, 13], [5, 7], [19, 14], [41, 8], [41, 40], [-40, 40]], '#557679', '#263f45', 2);
-    line(ctx, -34, 26, -12, 26, '#b5b48e', 2);
-    line(ctx, 18, 32, 37, 32, '#b5b48e', 2);
-    circle(ctx, -23, -18, 2, '#fff0c6', null);
-    circle(ctx, 31, -7, 2, '#fff0c6', null);
-  }
-}
-function drawPainting(ctx, painting, index, orientation, time, gravity) {
-  const positions = [[319, 120], [493, 120], [667, 120]];
-  const [x, y] = positions[index];
-  const upright = orientation === painting.upright;
-  ctx.save();
-  ctx.translate(x, y);
-  // Frame and picture turn with the wall; their authored mounts set the clue angle.
-  // Frame follows room rotation. The picture's authored mounting angle cancels
-  // only at its clue orientation, so one image reads level at a time.
-  ctx.rotate(-painting.upright * Math.PI / 2);
-  if (upright) { ctx.shadowColor = '#ffd268';
-  ctx.shadowBlur = 17;
-  }
-  rounded(ctx, -57, -53, 114, 106, 4, '#a66b40', P.ink, 5);
-  clearShadow(ctx);
-  rounded(ctx, -47, -43, 94, 86, 2, '#dfc79b', '#684a35', 2);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(-42, -38, 84, 76);
-  ctx.clip();
-  drawPaintingScene(ctx, index);
-  ctx.restore();
-  circle(ctx, 0, 0, 14, '#f1d39a', '#503e31', 2);
-  roomText(ctx, painting.symbol, 0, 0, 20, '#344549');
-  ctx.restore();
-  if (upright) {
-    rounded(ctx, x - 44, y + 61, 88, 22, 8, '#fff0bd', '#a85e38', 2);
-    roomText(ctx, 'UPRIGHT', x, y + 72, 12, '#743c2a');
-  }
-}
-function rotateProgress(state) {
-  if (!state.anim) return 1;
-  const raw = Math.min(1, state.anim.time / state.anim.duration);
-  // Cubic ease with a damped settle tail. 90° reads clearly while retaining mass.
-  const ease = 1 - (1 - raw) ** 3;
-  return ease + Math.sin(raw * Math.PI * 3) * (1 - raw) * .014;
-}
-function visualAngle(state) {
-  const progress = rotateProgress(state);
-  if (!state.anim) return state.orientation * Math.PI / 2;
-  if (state.anim.direction > 0) {
-    const from = (state.orientation + 3) % 4;
-    const wrappedFrom = state.orientation === 0 ? 3 : from;
-    const target = state.orientation === 0 ? 4 : state.orientation;
-    return (wrappedFrom + (target - wrappedFrom) * progress) * Math.PI / 2;
-  }
-  const from = state.orientation + 1;
-  return (from - progress) * Math.PI / 2;
-}
-function mapRoomPoint(x, y, angle, state) {
-  const dx = (x - 500) * roomScaleXFor(state) * .5;
-  const dy = (y - 220) * roomScaleYFor(state);
-  return [cx + dx * Math.cos(angle) - dy * Math.sin(angle), cy + dx * Math.sin(angle) + dy * Math.cos(angle)];
-}
-function gravityFor(state) {
-  // Shadows are authored toward the room's floor, then rotate with the room.
-  // Gravity remains local-down and the room transform carries it to screen space.
-  return [0, 1];
-}
-function drawRoomContents(ctx, state, time) {
-  const gravity = gravityFor(state);
-  drawArchitecture(ctx, state);
-  drawRug(ctx);
-  const progress = rotateProgress(state);
-  const pos = (id) => {
-    const pair = objectPosition(id, state.orientation, progress, state.anim?.direction ?? 1);
-    return [pair[0] + 90, pair[1] - 82];
-  };
-  const [bx, by] = pos('bookcase');
-  drawBookcase(ctx, bx, by, state.orientation === 1, gravity);
-  const [tx, ty] = pos('table');
-  drawTable(ctx, tx, ty, gravity);
-  const [cx0, cy0] = pos('chair');
-  drawChair(ctx, cx0, cy0, gravity);
-  const [px, py] = pos('cushion');
-  drawCushion(ctx, px, py, state.hasKey, time, gravity);
-  const [plantX, plantY] = pos('plant');
-  drawPlant(ctx, plantX, plantY, gravity);
-  const lamp = pos('lamp');
-  drawLamp(ctx, lamp[0], lamp[1], state.keyDropped && !state.hasKey && !state.keyAtDrain, gravity);
-  if (state.orientation === 1) {
-    const [vx, vy] = pos('vent');
-    drawVent(ctx, vx - 44, vy - 62, true, state.hasScrewdriver, gravity);
-  }
-  PAINTINGS.forEach((painting, index) => drawPainting(ctx, painting, index, state.orientation, time, gravity));
-  if (state.keyAtDrain) {
-    const [dx, dy] = mapRoomPoint(817, 363, visualAngle(state), state);
-    ctx.save();
-    ctx.translate(dx, dy);
-    ctx.rotate(visualAngle(state));
-    drawBrassKey(ctx, 0, 0, time);
-    ctx.restore();
-  }
-}
-function roomClip(ctx) {
-  ctx.beginPath();
-  ctx.roundRect(91, 128, 1098, 494, 22);
-  ctx.clip();
-}
-function drawSideInstrumentWall(ctx, state) {
-  // At 90/270 the rotated room is a tall strip; the flanking wall becomes an
-  // authored instrument wall: gravity arrows, chains and a compass dial.
-  if (state.orientation % 2 === 0) return;
-  const dir = state.orientation === 1 ? -1 : 1;
-  for (const sideX of [150, 1030]) {
-    ctx.save();
-    ctx.fillStyle = '#21383c'; ctx.fillRect(sideX, 140, 100, 474);
-    ctx.strokeStyle = '#101f22'; ctx.lineWidth = 3; ctx.strokeRect(sideX, 140, 100, 474);
-    for (let y = 168; y < 600; y += 54) {
-      circle(ctx, sideX + 16, y, 4, '#8a6b3f', '#101f22', 2);
-      circle(ctx, sideX + 84, y, 4, '#8a6b3f', '#101f22', 2);
-    }
-    for (let i = 0; i < 4; i += 1) {
-      const ay = 215 + i * 92;
-      path(ctx, [[sideX + 50 + dir * 30, ay], [sideX + 50 - dir * 8, ay - 22], [sideX + 50 - dir * 8, ay - 8],
-        [sideX + 50 - dir * 30, ay - 8], [sideX + 50 - dir * 30, ay + 8], [sideX + 50 - dir * 8, ay + 8],
-        [sideX + 50 - dir * 8, ay + 22]], '#c65e3a', '#101f22', 3);
-    }
-    circle(ctx, sideX + 50, 560, 30, '#f4ead3', '#101f22', 4);
-    line(ctx, sideX + 50, 560, sideX + 50 + dir * 20, 560, '#c65e3a', 5);
-    circle(ctx, sideX + 50, 560, 5, '#25383b', '#101f22', 2);
-    ctx.restore();
-  }
-}
-function drawRoomFrame(ctx, state, time) {
-  ctx.save();
-  roomClip(ctx);
-  ctx.fillStyle = '#192d31';
-  ctx.fillRect(100, 130, 1080, 520);
-  drawSideInstrumentWall(ctx, state);
-  ctx.translate(cx, cy);
-  ctx.rotate(visualAngle(state));
-  ctx.scale(roomScaleXFor(state) * .5, roomScaleYFor(state));
-  ctx.translate(-500, -220);
-  drawRoomContents(ctx, state, time);
-  ctx.restore();
-  rounded(ctx, 90, 126, 1100, 498, 22, 'rgba(0,0,0,0)', '#22383b', 7);
-}
-function roomHitRect(id, x, y, w, h, angle) {
-  const points = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([px, py]) => mapRoomPoint(px, py, angle, roomHitRect.state));
-  const xs = points.map((p) => p[0]);
-  const ys = points.map((p) => p[1]);
-  return { id, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-}
-function roomTargets(state) {
-  roomHitRect.state = state;
-  const a = visualAngle(state);
-  const progress = rotateProgress(state);
-  const pos = (id) => { const p = objectPosition(id, state.orientation, progress, state.anim?.direction ?? 1);
-  return [p[0] + 90, p[1] - 82];
-  };
-  const cushion = pos('cushion');
-  const lamp = pos('lamp');
-  const vent = pos('vent');
-  return [
-    roomHitRect('vent', vent[0] - 52, vent[1] - 70, 106, 91, a),
-    roomHitRect('lamp', lamp[0] - 56, lamp[1] - 48, 112, 67, a),
-    roomHitRect('cushion', cushion[0] - 60, cushion[1] - 31, 120, 62, a),
-    roomHitRect('drain', 765, 337, 123, 75, a),
-    roomHitRect('door', 832, 100, 130, 260, a),
-    ...SYMBOLS.map((symbol, index) => roomHitRect(`dial-${symbol}`, 906, 218 + index * 28, 38, 38, a)),
-  ];
-}
-export function drawRoom(ctx, state, time) {
-  // A code-native deep vignette and slate cast frame the bone room.
-  const backdrop = ctx.createLinearGradient(0, 120, 0, 660);
-  backdrop.addColorStop(0, '#34464a');
-  backdrop.addColorStop(.45, '#26393d');
-  backdrop.addColorStop(1, '#172a2d');
-  ctx.fillStyle = backdrop;
-  ctx.fillRect(0, 120, 1280, 540);
-  ctx.save();
-  ctx.shadowColor = 'rgba(5,17,18,.46)';
-  ctx.shadowBlur = 32;
-  ctx.shadowOffsetY = 14;
-  rounded(ctx, 100, 130, 1080, 520, 22, '#ddc8a4', '#15292c', 8);
-  ctx.restore();
-  drawRoomFrame(ctx, state, time);
-  return roomTargets(state);
+export function drawRoom(ctx,state,time){
+  drawWall(ctx,state);
+  drawWindowClock(ctx);
+  drawPaintings(ctx,state);
+  const ventT=drawVent(ctx,state);
+  const targets=[ventT];
+  const P2=(id)=>pos(state,id);
+  let [x,y]=P2('trunk');drawTrunk(ctx,x,y);
+  [x,y]=P2('crate');drawCrate(ctx,x,y);
+  [x,y]=P2('rugroll');drawRugroll(ctx,x,y);
+  [x,y]=P2('books');drawBooks(ctx,x,y);
+  [x,y]=P2('table');drawTable(ctx,x,y);
+  [x,y]=P2('teapot');drawTeapot(ctx,x,y);
+  [x,y]=P2('chair');drawChair(ctx,x,y);
+  [x,y]=P2('stool');drawStool(ctx,x,y);
+  [x,y]=P2('globe');drawGlobe(ctx,x,y);
+  [x,y]=P2('plant');drawPlant(ctx,x,y);
+  [x,y]=P2('bookcase');drawBookcase(ctx,x,y);
+  [x,y]=P2('cushion');targets.push(drawCushion(ctx,x,y,state,time));
+  targets.push(drawLamp(ctx,state,time));
+  targets.push(drawDrain(ctx,state,time));
+  drawDoor(ctx,state,time);
+  for(const b of DIAL_BTNS)targets.push({id:`dial-${b.symbol}`,x:b.x,y:b.y,w:b.w,h:b.h});
+  targets.push({id:'door',x:DOOR.x,y:DOOR.y,w:DOOR.w,h:DOOR.h});
+  return targets;
 }
