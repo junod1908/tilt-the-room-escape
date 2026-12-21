@@ -4,16 +4,16 @@
 [![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/junod1908/tilt-the-room-escape/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 [![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/junod1908/tilt-the-room-escape/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 
-An escape room game where rotating the room is the key, built for the
-[make.fun best escape room game bounty](https://make.fun/bounty/best-escape-room-game-20261221-1600).
-Tilt the room to four orientations and gravity slides the furniture and drops
-the brass key where hands cannot reach.
+This is an entry for the make.fun [best escape room game bounty](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600).
+
+An escape room game where rotating the room is the key. Tilt the room to four
+orientations and gravity slides the furniture and drops the brass key where
+hands cannot reach.
 
 - Tilt with A/D or arrow keys (or the side buttons); click objects to use them.
 - Three locks: the vent behind the bookcase, the hanging lamp bracket, and the
   four-symbol door dial read from the paintings that come upright clockwise.
 - Static files under `game/`, no network, no build step. Serve `game/` with any
   static HTTP server, or run `node serve.ts` and open http://localhost:8080.
-- Hand in with `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts`.
 
-MIT licensed.
+Built for the make.fun best-escape-room-game bounty (Dec 2026). MIT licensed.

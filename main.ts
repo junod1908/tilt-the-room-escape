@@ -1,8 +1,10 @@
-// TILT THE ROOM: Gravity Is a Lock — entrypoint for the escape-room bounty entry.
-// The room rotates to four orientations; gravity slides the furniture, drops the
-// brass key onto the cushion or into the drain, and the paintings that come
-// upright clockwise spell the four-symbol door dial. This program hands the
-// static game in game/ plus screenshots/ to the grader with a dossier.
+// TILT THE ROOM: Gravity Is a Lock — an escape room in which the room itself is the puzzle:
+// it tilts to four orientations, so gravity slides the furniture, drops the brass key into reach,
+// and turns the paintings upright to spell out the four-symbol door dial.
+// This entry point hands the static game/ directory and its screenshots/ to the make.fun
+// grader: it copies both into /output and writes dossier.json (built by the vendored
+// make.fun library) describing them. Serve locally with `node serve.ts`.
+//
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
